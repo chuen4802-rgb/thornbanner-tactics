@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thornbanner Tactics</title>
+<style>
+  :root{
+    --ink:#171221; --panel:#241a33; --panel2:#2e2142; --line:#4a3866;
+    --parchment:#f3e5c3; --gold:#e8b34b; --rose:#d94f6a; --teal:#37c8a3;
+    --ally:#3fa7d6; --enemy:#e05252; --muted:#b9a8d9; --text:#f6eeda;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; overflow:hidden; background:#0d0a14;}
+  body{font-family:Georgia,'Times New Roman',serif; color:var(--text);
+       background:radial-gradient(1200px 700px at 50% 30%, #2a1e40 0%, #0d0a14 70%);}
+  #stage{position:absolute; left:50%; top:50%; width:1280px; height:720px;
+         transform-origin:center center; background:var(--ink);
+         box-shadow:0 0 0 2px #3a2a55, 0 24px 80px rgba(0,0,0,.7); overflow:hidden;}
+  /* ---------- top bar ---------- */
+  #topbar{height:54px; display:flex; align-items:center; gap:14px; padding:0 14px;
+          background:linear-gradient(180deg,#32234d,#211733); border-bottom:2px solid var(--gold);}
+  #brand{display:flex; align-items:center; gap:9px; min-width:238px;}
+  #brand .banner{width:26px; height:34px; flex:none;}
+  #brand h1{font-size:21px; letter-spacing:2px; color:var(--parchment); line-height:1;}
+  #brand small{display:block; font-size:10px; letter-spacing:4px; color:var(--gold); margin-top:3px;}
+  #mapinfo{flex:1; min-width:0;}
+  #mapname{font-size:17px; color:#fff; white-space:nowrap;}
+  #objective{font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  #objective b{color:var(--gold); font-weight:normal;}
+  .pill{background:#170f26; border:1px solid var(--line); border-radius:999px;
+        padding:6px 14px; font-size:15px; white-space:nowrap;}
+  .pill b{color:var(--gold); font-size:17px;}
+  #phasepill.player{border-color:var(--teal); color:#b9ffe9;}
+  #phasepill.enemy{border-color:var(--enemy); color:#ffd2d2;}
+  button{font-family:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--line);
+         background:linear-gradient(180deg,#3d2c5c,#2a1e42); color:var(--text);
+         padding:8px 14px; font-size:15px; transition:filter .12s, transform .05s;}
+  button:hover:not(:disabled){filter:brightness(1.25);}
+  button:active:not(:disabled){transform:translateY(1px);}
+  button:disabled{opacity:.38; cursor:default;}
+  #endturn{background:linear-gradient(180deg,#c94f6a,#93304a); border-color:#ff8fa5;
+           font-size:16px; letter-spacing:1px; padding:9px 20px;}
+  .iconbtn{width:40px; height:38px; padding:0; font-size:17px;}
+  /* ---------- layout ---------- */
+  #mainrow{display:flex; height:666px;}
+  #boardwrap{position:relative; width:888px; padding:12px; background:#120d1d;}
+  #board{display:block; width:864px; height:648px; border-radius:6px;
+         box-shadow:0 0 0 2px #55406e, 0 10px 30px rgba(0,0,0,.55); cursor:pointer;}
+  #bannerflash{position:absolute; inset:12px; display:none; align-items:center; justify-content:center;
+               pointer-events:none; z-index:5;}
+  #bannerflash span{font-size:54px; letter-spacing:8px; color:#fff; padding:14px 44px;
+               background:rgba(20,12,34,.82); border-top:3px solid var(--gold);
+               border-bottom:3px solid var(--gold); text-shadow:0 3px 14px #000;}
+  #sidebar{width:392px; padding:7px 12px 7px 2px; display:flex; flex-direction:column; gap:6px;
+           background:linear-gradient(180deg,#1e1530,#171221);}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+        border-radius:10px; padding:7px 10px;}
+  .card h2{font-size:10.5px; letter-spacing:3px; color:var(--gold); margin-bottom:4px; font-weight:normal;}
+  /* turn order */
+  #turnorder{display:flex; flex-wrap:wrap; gap:4px;}
+  .chip{display:flex; align-items:center; gap:4px; background:#170f26; border:1px solid var(--line);
+        border-radius:999px; padding:1px 8px 1px 2px; font-size:12px; cursor:pointer;}
+  .chip .dot{width:17px; height:17px; border-radius:50%; display:flex; align-items:center;
+             justify-content:center; font-size:10.5px; font-weight:bold; color:#14101f; flex:none;}
+  .chip.ally{border-color:#2c6d8f;} .chip.enemy{border-color:#8f3a3a;}
+  .chip.acted{opacity:.42;} .chip.dead{display:none;}
+  .chip.selected{box-shadow:0 0 0 2px var(--gold);}
+  .chip .hp{color:var(--muted); font-size:11px;}
+  /* unit card */
+  #unithead{display:flex; align-items:baseline; gap:8px;}
+  #unitname{font-size:18px; color:#fff;}
+  #unitclass{font-size:12.5px; color:var(--gold); letter-spacing:1px;}
+  #unitstatus{margin-left:auto; font-size:12px; color:#ffb3c2;}
+  .hpbar{height:13px; background:#120c1e; border:1px solid var(--line); border-radius:7px;
+         overflow:hidden; margin:4px 0 5px; position:relative;}
+  .hpbar i{display:block; height:100%; background:linear-gradient(90deg,#37c8a3,#7ee2b8);}
+  .hpbar.enemy i{background:linear-gradient(90deg,#e05252,#ff9a7a);}
+  .hpbar span{position:absolute; inset:0; text-align:center; font-size:11px; line-height:13px;
+              color:#fff; text-shadow:0 1px 2px #000;}
+  .statgrid{display:grid; grid-template-columns:repeat(4,1fr); gap:2px 8px; font-size:12.5px;}
+  .statgrid b{color:#fff; font-weight:normal;}
+  .statgrid .lab{color:var(--muted);}
+  #unitskill{font-size:12px; color:#d9c8ff; margin-top:4px; line-height:1.3;}
+  #unitskill b{color:var(--gold); font-weight:normal;}
+  /* forecast */
+  #forecast .vs{display:flex; justify-content:space-between; align-items:center; font-size:15.5px;}
+  #forecast .vs .arrow{color:var(--gold); font-size:18px;}
+  .frow{display:flex; justify-content:space-between; font-size:13.5px; padding:1px 0;}
+  .frow .lab{color:var(--muted);}
+  .frow b{color:#fff; font-weight:normal;}
+  .killmark{color:#ff7d92 !important; letter-spacing:1px;}
+  #forecast .hint{font-size:13.5px; color:var(--muted); line-height:1.45;}
+  /* actions */
+  #actions{display:grid; grid-template-columns:1fr 1fr; gap:6px;}
+  #actions button{font-size:14.5px; padding:6px 6px; text-align:center;}
+  #actions button small{display:block; font-size:10.5px; color:var(--muted); margin-top:1px;}
+  #actions button.armed{box-shadow:0 0 0 2px var(--gold); background:linear-gradient(180deg,#6b4a1f,#4a3312);}
+  /* legend + log */
+  #legend{display:flex; flex-wrap:wrap; gap:3px 10px; font-size:11.5px; color:var(--muted);}
+  #legend i{display:inline-block; width:13px; height:13px; border-radius:3px; margin-right:5px;
+            vertical-align:-2px; border:1px solid rgba(255,255,255,.35);}
+  #logcard{flex:1; min-height:0; display:flex; flex-direction:column;}
+  #log{flex:1; overflow:hidden; font-size:12.5px; line-height:1.45; color:#e6d9f5;
+       display:flex; flex-direction:column; justify-content:flex-end;}
+  #log div{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  #log .good{color:#8ff0cd;} #log .bad{color:#ffa4a4;} #log .gold{color:var(--gold);}
+  /* ---------- overlays ---------- */
+  .overlay{position:absolute; inset:0; z-index:20; display:none; align-items:center; justify-content:center;
+           background:rgba(10,6,18,.66);}
+  .overlay.open{display:flex;}
+  .sheet{width:880px; max-height:690px; background:linear-gradient(180deg,#2c1f47,#1a1229);
+         border:2px solid var(--gold); border-radius:16px; padding:30px 44px; text-align:center;
+         box-shadow:0 30px 90px rgba(0,0,0,.8);}
+  .sheet .kicker{letter-spacing:6px; font-size:13px; color:var(--gold);}
+  .sheet h1{font-size:64px; letter-spacing:5px; color:var(--parchment); line-height:1.05;
+            text-shadow:0 4px 0 #5c2340, 0 10px 28px rgba(0,0,0,.7);}
+  .sheet .sub{font-size:17px; color:var(--muted); margin:8px 0 18px; font-style:italic;}
+  .mapcards{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:6px 0 14px;}
+  .mapcard{background:#170f26; border:1px solid var(--line); border-radius:12px; padding:13px 12px;
+           cursor:pointer; text-align:left;}
+  .mapcard:hover{border-color:var(--muted);}
+  .mapcard.picked{border-color:var(--gold); box-shadow:0 0 0 2px var(--gold);}
+  .mapcard .no{font-size:11px; letter-spacing:3px; color:var(--gold);}
+  .mapcard h3{font-size:19px; color:#fff; margin:3px 0 5px;}
+  .mapcard p{font-size:13px; color:var(--muted); line-height:1.45;}
+  .mapcard .obj{color:#ffd98a; font-size:13px; margin-top:6px;}
+  .diffrow{display:flex; gap:10px; justify-content:center; align-items:center; margin-bottom:16px;}
+  .diffrow span{letter-spacing:3px; font-size:12px; color:var(--muted);}
+  .diffrow button.picked{box-shadow:0 0 0 2px var(--gold); background:linear-gradient(180deg,#6b4a1f,#4a3312);}
+  #startbtn{font-size:22px; letter-spacing:3px; padding:13px 58px;
+            background:linear-gradient(180deg,#d94f6a,#93304a); border-color:#ff8fa5;}
+  .controls{margin-top:16px; font-size:13.5px; color:var(--muted); line-height:1.65;}
+  .controls b{color:var(--parchment); font-weight:normal; background:#170f26; border:1px solid var(--line);
+              border-radius:5px; padding:0 7px; font-size:12.5px;}
+  .roster{display:flex; justify-content:center; gap:16px; margin-top:14px; font-size:13px; color:var(--muted);}
+  .roster b{display:block; font-size:15px; font-weight:normal;}
+  #victorysheet h1{font-size:56px;}
+  .rating{font-size:96px; color:var(--gold); line-height:1; text-shadow:0 6px 30px rgba(232,179,75,.45);}
+  .vstats{display:flex; justify-content:center; gap:44px; margin:14px 0 20px; font-size:16px; color:var(--muted);}
+  .vstats b{display:block; font-size:30px; color:#fff; font-weight:normal;}
+  .btnrow{display:flex; gap:12px; justify-content:center;}
+  .btnrow button{font-size:17px; padding:11px 30px;}
+  #helpsheet{text-align:left; width:760px;}
+  #helpsheet h1{font-size:34px; text-align:center; margin-bottom:14px;}
+  #helpsheet p, #helpsheet li{font-size:15px; line-height:1.6; color:#e6d9f5;}
+  #helpsheet ul{margin:6px 0 12px 22px;}
+  #helpsheet h3{color:var(--gold); font-size:15px; letter-spacing:2px; margin-top:12px; font-weight:normal;}
+  #status{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <header id="topbar">
+    <div id="brand">
+      <svg class="banner" viewBox="0 0 26 34" aria-hidden="true">
+        <rect x="2" y="0" width="3" height="34" fill="#8a6a3b"/>
+        <path d="M5 2 L24 6 L18 12 L24 18 L5 22 Z" fill="#c94f6a"/>
+        <path d="M9 8 l3 4 -3 4 M13 8 l3 4 -3 4" stroke="#f3e5c3" stroke-width="1.6" fill="none"/>
+      </svg>
+      <div><h1>THORNBANNER</h1><small>TACTICS</small></div>
+    </div>
+    <div id="mapinfo">
+      <div id="mapname">Chapter I — Thornwood Crossing</div>
+      <div id="objective">Objective: <b>Rout the enemy</b></div>
+    </div>
+    <div class="pill">Turn <b id="turnno">1</b></div>
+    <div class="pill player" id="phasepill">Your phase</div>
+    <button id="endturn" type="button">End Turn &#9654;</button>
+    <button class="iconbtn" id="mutebtn" type="button" title="Sound on/off">&#128266;</button>
+    <button class="iconbtn" id="helpbtn" type="button" title="Help (H)">?</button>
+  </header>
+
+  <div id="mainrow">
+    <div id="boardwrap">
+      <canvas id="board" width="864" height="648"
+        aria-label="Thornbanner Tactics board: click a blue unit to move and attack"></canvas>
+      <div id="bannerflash"><span id="bannertext">YOUR PHASE</span></div>
+    </div>
+    <aside id="sidebar">
+      <section class="card">
+        <h2>TURN ORDER — WHO HAS ACTED</h2>
+        <div id="turnorder"></div>
+      </section>
+      <section class="card" id="unitcard">
+        <h2>UNIT</h2>
+        <div id="unitbody"></div>
+      </section>
+      <section class="card" id="forecast">
+        <h2>COMBAT FORECAST</h2>
+        <div id="forecastbody"></div>
+      </section>
+      <nav id="actions"></nav>
+      <section class="card">
+        <h2>TERRAIN</h2>
+        <div id="legend"></div>
+      </section>
+      <section class="card" id="logcard">
+        <h2>BATTLE LOG</h2>
+        <div id="log"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="overlay" id="titleoverlay">
+    <div class="sheet">
+      <div class="kicker">A TURN-BASED TACTICS GAME</div>
+      <h1>THORNBANNER</h1>
+      <div class="sub">Five sworn blades against the briar-host. Position is everything:
+        forests hide you, high ground extends your bow, and every missed shot has a reason.</div>
+      <div class="mapcards" id="mapcards"></div>
+      <div class="diffrow"><span>DIFFICULTY</span><span id="diffbtns"></span></div>
+      <button id="startbtn" type="button">RAISE THE BANNER</button>
+      <div class="roster" id="roster"></div>
+      <div class="controls">
+        <b>Click</b> select &amp; move &nbsp;<b>Tab</b> next unit &nbsp;<b>Space</b> wait
+        &nbsp;<b>E</b> end turn &nbsp;<b>Esc</b> cancel &nbsp;<b>H</b> help
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="victoryoverlay">
+    <div class="sheet" id="victorysheet">
+      <div class="kicker" id="victorykicker">CHAPTER COMPLETE</div>
+      <h1 id="victorytitle">VICTORY</h1>
+      <div class="rating" id="victoryrating">S</div>
+      <div class="vstats" id="victorystats"></div>
+      <div class="btnrow">
+        <button id="nextmapbtn" type="button">Next chapter &#9654;</button>
+        <button id="replaybtn" type="button">Replay chapter</button>
+        <button id="titlebtn" type="button">Title</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="helpoverlay">
+    <div class="sheet" id="helpsheet">
+      <h1>How to play</h1>
+      <p>Each turn, order every blue unit once: move, then attack, use a skill, or wait.
+        Then the red host answers. Blue tiles are where a unit can move, red tiles where
+        it can strike. Hover an enemy to read the exact forecast before you commit.</p>
+      <h3>TERRAIN DECIDES BATTLES</h3>
+      <ul>
+        <li><b>Forest</b> costs 2 to enter, grants +2 defence and +20 evasion — shots miss into the trees.</li>
+        <li><b>High ground</b> grants +15 hit and +1 range to bows and magic.</li>
+        <li><b>Road</b> costs half movement. <b>Water</b> cannot be crossed.
+            A <b>camp</b> restores 6 HP at the start of your phase.</li>
+      </ul>
+      <h3>COMBOS</h3>
+      <ul>
+        <li>The scout crits harder from behind and leaves poison; the mage's fireball burns a 3x3 patch.</li>
+        <li>The knight's Aegis Wall soaks a whole enemy phase; the cleric mends and cleanses.</li>
+        <li>Guard (wait in place) grants +3 defence until your next phase. Undo takes back a move.</li>
+      </ul>
+      <h3>KEYS</h3>
+      <p>Tab next unit &middot; Space wait &middot; Enter confirm &middot; E end turn &middot;
+         Esc cancel &middot; H help &middot; M mute</p>
+      <div class="btnrow" style="margin-top:16px"><button id="helpclose" type="button">Back to battle</button></div>
+    </div>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
